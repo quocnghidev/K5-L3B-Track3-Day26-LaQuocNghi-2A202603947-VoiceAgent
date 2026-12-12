@@ -2,7 +2,7 @@
 
 ## Người nộp
 
-- Họ tên và MSSV (hoặc tên nhóm): La Quốc Nghị - 2A202603947
+- Họ tên và MSSV (hoặc tên nhóm): Lã Quốc Nghị - 2A202603947
 - Lớp (L3A / L3B): L3B
 - Domain đã chọn: Cửa hàng Công nghệ / Laptop Sao Việt
 
