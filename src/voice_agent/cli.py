@@ -96,7 +96,8 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
         return False, f"không kết nối được ({exc.__class__.__name__})"
     if status == 200:
         return True, "key hợp lệ"
-    if status in (401, 403):
+    # Google trả 400 (API_KEY_INVALID) thay vì 401 khi key sai.
+    if status in (401, 403) or (provider == "google" and status == 400):
         return False, f"key bị từ chối (HTTP {status})"
     if status == 429:
         return False, "hết quota / bị giới hạn (HTTP 429)"

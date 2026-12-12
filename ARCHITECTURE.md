@@ -79,11 +79,11 @@ nữa: mỗi phiên chỉ có 1/5 câu được bot trả lời do lỗi gọi t
 | Tình huống | Hành vi mong muốn | Đã kiểm tra? |
 | --- | --- | --- |
 | Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | Đạt — 4/4 câu ngoài phạm vi trong E2E đều từ chối lịch sự |
-| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn để làm rõ | Đạt — test `"Cái đó bao nhiêu tiền vậy?"` → bot hỏi lại `"Mình chưa rõ bạn đang hỏi về sản phẩm nào."` |
+| STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn để làm rõ | Đạt — `scripts/voice_harness.py --mode custom --text "cái đó bao nhiêu tiền vậy"` (`logs/transcript-ambig2-db095a.jsonl`): bot hỏi lại `"Dạ, bạn đang muốn hỏi giá của sản phẩm hoặc dịch vụ nào vậy ạ?…"`. Câu STT sai nặng (vd. `"Dùa bào hành mét mây ngay…"`) thì Gemini vẫn đoán đúng ý và gọi tool (xem `docs/EVALUATION.md`) |
 | Người dùng ngắt lời | Bot dừng phát âm thanh ngay và lắng nghe câu mới (`ALLOW_INTERRUPTIONS=true`) | Đạt — phiên demo bằng giọng thật (`logs/transcript-0ccac4b2.jsonl`): nói chen "Cửa hàng mở cửa lúc mấy giờ?" khi bot đang trả lời câu chọn laptop, bot dừng và trả lời câu mới |
-| Provider lỗi 401/429/timeout | `voice-agent check --online` phát hiện và báo lỗi rõ trước khi chạy; TTS Edge timeout thì chuyển sang Google TTS | Đạt — test key sai báo `✗ groq: key bị từ chối (HTTP 401)` và `✗ openai: key bị từ chối (HTTP 401)` |
+| Provider lỗi 401/429/timeout | `voice-agent check --online` phát hiện và báo lỗi rõ trước khi chạy; TTS Edge timeout thì chuyển sang Google TTS | Đạt — chạy `voice-agent check --online` với key giả: `✗ google: key bị từ chối (HTTP 400)`, `✗ groq: key bị từ chối (HTTP 401)`. Edge TTS timeout → chuyển Google TTS, thấy trong log mọi phiên đo |
 | LLM gọi sai tên tool | Không để lượt hỏi bị mất | Đã gặp với Qwen trên Groq (2/9 request thử bị 400 `tool call validation failed`) → đổi sang Gemini; lượt chạy thật với Gemini gọi đúng `search_knowledge` |
-| Người dùng im lặng lâu | Bot giữ trạng thái chờ, không tự phát ngôn | Đạt — kiểm tra giữ im lặng 5s không phát sinh lượt bot |
+| Người dùng im lặng lâu | Bot giữ trạng thái chờ, không tự phát ngôn | Đạt — `scripts/voice_harness.py --mode custom --silence 8`: đẩy 8s im lặng vào pipeline, transcript có 0 dòng (bot không phát ngôn) |
 
 ## 6. Reproducibility
 

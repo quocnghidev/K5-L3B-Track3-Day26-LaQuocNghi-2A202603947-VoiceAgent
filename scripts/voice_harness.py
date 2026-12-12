@@ -8,6 +8,8 @@ provider thật theo ``.env``; biến môi trường trên dòng lệnh được
     python scripts/voice_harness.py --mode tuning --name tuneA
     VAD_STOP_SECS=0.2 python scripts/voice_harness.py --mode tuning --name tuneB
     python scripts/voice_harness.py --mode e2e --name e2e
+    python scripts/voice_harness.py --mode custom --name ambig --text "cái đó bao nhiêu tiền vậy"
+    python scripts/voice_harness.py --mode custom --name idle --silence 8
 
 Transcript ghi ở ``logs/transcript-<name>-<id>.jsonl``; thống kê bằng ``voice-agent latency``.
 """
@@ -132,7 +134,9 @@ class HarnessTransport(BaseTransport):
         return self._out
 
 
-async def run_session(name: str, cases: list[list[str | float]]) -> Path:
+async def run_session(
+    name: str, cases: list[list[str | float]], idle_secs: float = 0.0
+) -> Path:
     cfg = load_config()
     cfg.validate()
     transcript = TranscriptLogger(f"{name}-{uuid.uuid4().hex[:6]}")
@@ -185,6 +189,9 @@ async def run_session(name: str, cases: list[list[str | float]]) -> Path:
     async def driver():
         try:
             await asyncio.sleep(1.5)
+            if idle_secs:
+                # Chỉ đẩy im lặng để kiểm tra bot không tự phát ngôn.
+                await transport.input().feed(silence(idle_secs))
             for idx, pcm in enumerate(pcms, 1):
                 turn_done.clear()
                 started = time.monotonic()
@@ -207,7 +214,8 @@ async def run_session(name: str, cases: list[list[str | float]]) -> Path:
         await asyncio.wait_for(runner_task, timeout=5.0)
     except TimeoutError:
         runner_task.cancel()
-    print(f"[{name}] {len(read_transcript(transcript.path))} dòng -> {transcript.path}")
+    rows = read_transcript(transcript.path) if transcript.path.is_file() else []
+    print(f"[{name}] {len(rows)} dòng -> {transcript.path}")
     return transcript.path
 
 
@@ -218,11 +226,18 @@ def e2e_cases() -> list[list[str | float]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--mode", choices=["tuning", "e2e"], required=True)
+    parser.add_argument("--mode", choices=["tuning", "e2e", "custom"], required=True)
     parser.add_argument("--name", default="run")
+    parser.add_argument("--text", action="append", default=[], help="câu hỏi cho --mode custom")
+    parser.add_argument("--silence", type=float, default=0.0, help="giây im lặng trước câu hỏi")
     args = parser.parse_args()
-    cases = TUNING_CASES if args.mode == "tuning" else e2e_cases()
-    asyncio.run(run_session(args.name, cases))
+    if args.mode == "tuning":
+        cases = TUNING_CASES
+    elif args.mode == "e2e":
+        cases = e2e_cases()
+    else:
+        cases = [[t] for t in args.text]
+    asyncio.run(run_session(args.name, cases, idle_secs=args.silence))
     return 0
 
 
