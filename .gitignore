@@ -22,6 +22,10 @@ logs/*
 !logs/.gitkeep
 *.wav
 *.mp3
+*.mp4
+*.mov
+*.mkv
+demo/
 
 # Editors and operating systems
 .idea/

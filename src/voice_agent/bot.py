@@ -91,9 +91,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     @worker.rtvi.event_handler("on_client_ready")
     async def on_client_ready(rtvi):
         if cfg.greeting:
-            # TTSSpeakFrame tự được assistant aggregator thêm vào context; không add thủ công
-            # để tránh câu chào bị lặp hai lần trong lịch sử gửi LLM.
-            transcript.write("assistant", cfg.greeting, greeting=True)
+            # TTSSpeakFrame tự được assistant aggregator thêm vào context và ghi transcript
+            # (on_assistant_turn_stopped); thêm thủ công sẽ làm câu chào bị lặp hai lần.
             await worker.queue_frames([TTSSpeakFrame(cfg.greeting)])
         else:
             context.add_message(

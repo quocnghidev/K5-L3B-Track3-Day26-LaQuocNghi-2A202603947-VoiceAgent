@@ -37,24 +37,42 @@ Loa ◄── WebRTC ◄────────────── TTS ◄──
 
 ## 4. Thí nghiệm tuning
 
-Đo latency tự động bằng `LatencyObserver` (`voice-agent latency logs/transcript-tune*.jsonl`). Mỗi cấu hình hỏi cùng 5 câu cố định (gồm 2 câu có đoạn ngập ngừng `0.45s` giữa câu).
+Cả 4 cấu hình dùng LLM `gemini-3.6-flash`, STT Groq `whisper-large-v3-turbo`, TTS Edge với
+fallback Google. Mỗi cấu hình hỏi cùng 5 câu qua pipeline thật bằng `scripts/voice_harness.py --mode tuning`;
+2 câu đầu có khoảng ngập ngừng `0.45s` giữa câu để thử việc bị cắt lời. Mỗi câu chờ bot trả lời
+xong rồi mới hỏi câu tiếp. Latency = từ `UserStoppedSpeakingFrame` đến `BotStartedSpeakingFrame`
+(`LatencyObserver`), thống kê bằng `voice-agent latency logs/transcript-tune<X>-*.jsonl`.
 
-| # | Thay đổi so với baseline | Latency TB (s) | Số lần bị cắt lời | Đúng / tổng | Nhận xét |
-| --- | --- | ---: | ---: | ---: | --- |
-| 0 | Baseline (`.env.example`: `VAD_STOP_SECS=0.2`, `LLM_MAX_TOKENS=300`, `LLM_TEMPERATURE=0.3`, `KB_TOP_K=3`, `TTS_SPEED=1.0`) | 1.390 | 1 | 4/5 | Bị cắt lời ở câu ngập ngừng (`0.45s`) làm tách thành 2 lượt |
-| 1 | `VAD_STOP_SECS=0.8` | 1.390 | 1 | 4/5 | Giảm cắt lời ở câu dài nhưng câu 1 vẫn tách nhẹ `"Cho em hỏi."` |
-| 2 | #1 + `LLM_MAX_TOKENS=150`, `LLM_TEMPERATURE=0.2` | 1.250 | 0 | 5/5 | Không bị cắt lời, latency thấp nhất (`1.250s`), câu trả lời gọn |
-| 3 | #2 + `KB_TOP_K=2`, `TTS_SPEED=1.05` | 1.625 | 1 | 4/5 | Độ trễ tăng lên `1.625s`, không ổn định bằng #2 |
+| # | Thay đổi so với #A | Latency TB (s) | p90 (s) | Số lần bị cắt lời | Đúng / tổng | Transcript |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| A | Cấu hình hiện tại: `VAD_STOP_SECS=0.8`, `KB_TOP_K=3`, `LLM_MAX_TOKENS=150`, `LLM_TEMPERATURE=0.2` | 3.962 | 4.525 | 0 | 5/5 | `transcript-tuneA-3dad4e.jsonl` |
+| B | `VAD_STOP_SECS=0.2` | 5.381 | 8.978 | 1 | 5/5 | `transcript-tuneB-155c4c.jsonl` |
+| C | `VAD_STOP_SECS=0.5` | 4.869 | 7.700 | 1 | 5/5 | `transcript-tuneC-2cbea2.jsonl` |
+| D | `KB_TOP_K=2` | 4.144 | 5.387 | 0 | 5/5 | `transcript-tuneD-62ad9b.jsonl` |
+
+"Đúng / tổng": câu trả lời khớp `knowledge/faq.md` (4 câu trong phạm vi) và từ chối câu giá vàng.
+"Bị cắt lời": câu nói bị VAD tách thành 2 lượt user. Ở B, câu trả góp bị tách thành
+`"Cửa hàng mình Có hỗ trợ mua trà góp."` + `"Phần trăm không?"`; ở C bị tách thành
+`"Cửa hàng mình"` + phần còn lại. Bot vẫn trả lời đúng vì hai lượt được gộp lại trước khi gọi LLM.
 
 ```mermaid
 xychart-beta
-    title "Latency đo thực tế theo cấu hình tuning (giây)"
-    x-axis ["#0 baseline", "#1 VAD 0.8", "#2 chốt", "#3 KB 2"]
-    y-axis "giây" 0 --> 2.0
-    bar [1.390, 1.390, 1.250, 1.625]
+    title "Latency trung bình theo cấu hình (giây, 5 lượt mỗi cấu hình)"
+    x-axis ["A VAD 0.8", "B VAD 0.2", "C VAD 0.5", "D top_k 2"]
+    y-axis "giây" 0 --> 6
+    bar [3.962, 5.381, 4.869, 4.144]
 ```
 
-**Kết luận cấu hình chốt và trade-off:** Chọn **cấu hình #2** (`VAD_STOP_SECS=0.8`, `LLM_MAX_TOKENS=150`, `LLM_TEMPERATURE=0.2`, `KB_TOP_K=3`, `TTS_SPEED=1.0`). Trade-off: tăng `VAD_STOP_SECS` từ `0.2s` lên `0.8s` giúp tránh cắt lời khi người dùng ngập ngừng, đồng thời giảm `LLM_MAX_TOKENS=150` và `LLM_TEMPERATURE=0.2` giúp câu trả lời ngắn gọn hơn và đạt latency tốt nhất (`1.250s`).
+**Kết luận:** giữ **cấu hình A**. Giảm `VAD_STOP_SECS` xuống 0.2 hoặc 0.5 làm câu có ngập ngừng
+bị tách lượt, mà latency đo được không giảm: A có trung bình và p90 thấp nhất. B và C có một lượt
+chậm bất thường (11.4s và 9.5s, cùng câu "sinh viên…"), nên với 5 mẫu mỗi cấu hình, chênh lệch
+trung bình giữa các cấu hình chủ yếu do dao động mạng của provider, không đủ để kết luận VAD nhỏ
+làm chậm hơn. `KB_TOP_K=2` (D) cho kết quả tương đương A, không có lợi rõ ràng nên giữ 3 để
+retrieval có thêm ngữ cảnh. Phần lớn latency còn lại đến từ 2 lần gọi LLM mỗi lượt (gọi tool rồi
+trả lời) và TTS dự phòng do Edge TTS thường bị timeout từ mạng hiện tại.
+
+Số đo trước đó với LLM `qwen/qwen3.8-27b` trên Groq (`transcript-tune0..3-*.jsonl`) không dùng
+nữa: mỗi phiên chỉ có 1/5 câu được bot trả lời do lỗi gọi tool và giới hạn token của Groq.
 
 ## 5. Failure policy
 
@@ -62,7 +80,7 @@ xychart-beta
 | --- | --- | --- |
 | Câu hỏi ngoài tài liệu | Từ chối lịch sự, gợi ý chủ đề khác | Đạt — 4/4 câu ngoài phạm vi trong E2E đều từ chối lịch sự |
 | STT nghe sai / câu mơ hồ | Hỏi lại một câu ngắn để làm rõ | Đạt — test `"Cái đó bao nhiêu tiền vậy?"` → bot hỏi lại `"Mình chưa rõ bạn đang hỏi về sản phẩm nào."` |
-| Người dùng ngắt lời | Bot dừng phát âm thanh ngay và lắng nghe câu mới (`ALLOW_INTERRUPTIONS=true`) | Đạt — kiểm tra pipeline với `ALLOW_INTERRUPTIONS=true` |
+| Người dùng ngắt lời | Bot dừng phát âm thanh ngay và lắng nghe câu mới (`ALLOW_INTERRUPTIONS=true`) | Đạt — phiên demo bằng giọng thật (`logs/transcript-0ccac4b2.jsonl`): nói chen "Cửa hàng mở cửa lúc mấy giờ?" khi bot đang trả lời câu chọn laptop, bot dừng và trả lời câu mới |
 | Provider lỗi 401/429/timeout | `voice-agent check --online` phát hiện và báo lỗi rõ trước khi chạy; TTS Edge timeout thì chuyển sang Google TTS | Đạt — test key sai báo `✗ groq: key bị từ chối (HTTP 401)` và `✗ openai: key bị từ chối (HTTP 401)` |
 | LLM gọi sai tên tool | Không để lượt hỏi bị mất | Đã gặp với Qwen trên Groq (2/9 request thử bị 400 `tool call validation failed`) → đổi sang Gemini; lượt chạy thật với Gemini gọi đúng `search_knowledge` |
 | Người dùng im lặng lâu | Bot giữ trạng thái chờ, không tự phát ngôn | Đạt — kiểm tra giữ im lặng 5s không phát sinh lượt bot |
@@ -74,5 +92,4 @@ xychart-beta
 - **Lệnh thống kê latency:** `voice-agent latency logs/transcript-*.jsonl`.
 - **API key:** `GOOGLE_API_KEY` (LLM Gemini) và `GROQ_API_KEY` (STT Whisper); Edge/Google TTS không cần key.
 - **Cấu hình chốt:** `STT_PROVIDER=groq` (`whisper-large-v3-turbo`), `LLM_PROVIDER=google` (`gemini-3.6-flash`, `temperature=0.2`, `max_tokens=150`), `TTS_PROVIDER=edge` (`vi-VN-HoaiMyNeural`, `speed=1.0`), `VAD_STOP_SECS=0.8`, `KB_TOP_K=3`, `KB_MIN_SCORE=0.2`.
-- **Lưu ý:** các số đo ở mục 4 được đo khi LLM còn là `qwen/qwen3.8-27b` trên Groq, trước khi chuyển sang Gemini.
-- **Phương pháp đo:** Do micro phần cứng bị kém chất lượng, toàn bộ các phiên đo CP4/CP5 được thực hiện bằng cách phát luồng âm thanh tiếng Việt 16kHz PCM theo thời gian thực qua đầy đủ pipeline `Silero VAD → Groq STT → Groq LLM → Edge TTS → LatencyObserver`.
+- **Phương pháp đo (CP4/CP5):** `scripts/voice_harness.py` đọc câu hỏi bằng Google Translate TTS (giọng tổng hợp, 16 kHz PCM) và đẩy theo thời gian thực qua đúng pipeline của `bot.py` (`Silero VAD → Groq STT → Gemini → Edge/Google TTS → LatencyObserver`); STT, LLM, TTS đều gọi provider thật. Đầu vào là giọng tổng hợp, không phải giọng người, nên lỗi STT có thể khác khi nói qua micro. Video demo trong `report/README.md` dùng giọng thật.
