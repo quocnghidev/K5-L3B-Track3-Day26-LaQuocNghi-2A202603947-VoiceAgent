@@ -42,6 +42,15 @@ def build_stt(cfg: AgentConfig):
                 **_drop_empty(model=model, language=_language(cfg.language))
             ),
         )
+    if cfg.stt_provider == "groq":
+        from pipecat.services.groq.stt import GroqSTTService
+
+        return GroqSTTService(
+            api_key=cfg.api_key("groq"),
+            settings=GroqSTTService.Settings(
+                **_drop_empty(model=model, language=_language(cfg.language))
+            ),
+        )
     raise ValueError(f"STT provider không hỗ trợ: {cfg.stt_provider}")
 
 
@@ -55,16 +64,28 @@ def build_llm(cfg: AgentConfig, system_instruction: str):
     if cfg.llm_provider == "openai":
         from pipecat.services.openai.llm import OpenAILLMService
 
-        return OpenAILLMService(
+        llm = OpenAILLMService(
             **_drop_empty(api_key=cfg.api_key("openai"), base_url=cfg.llm_base_url),
             settings=OpenAILLMService.Settings(**common),
         )
+        if cfg.llm_base_url:
+            llm.supports_developer_role = False
+        return llm
     if cfg.llm_provider == "anthropic":
         from pipecat.services.anthropic.llm import AnthropicLLMService
 
         return AnthropicLLMService(
             api_key=cfg.api_key("anthropic"),
             settings=AnthropicLLMService.Settings(**common),
+        )
+    if cfg.llm_provider == "google":
+        # Service Gemini gốc của Pipecat: giữ thought signature của Gemini 3 khi gọi tool
+        # (endpoint tương thích OpenAI làm mất nó) và mặc định dùng mức thinking thấp nhất.
+        from pipecat.services.google.llm import GoogleLLMService
+
+        return GoogleLLMService(
+            api_key=cfg.api_key("google"),
+            settings=GoogleLLMService.Settings(**common),
         )
     raise ValueError(f"LLM provider không hỗ trợ: {cfg.llm_provider}")
 
@@ -95,6 +116,11 @@ def build_tts(cfg: AgentConfig):
                 **_drop_empty(model=model, voice=cfg.tts_voice, language=_language(cfg.language))
             ),
         )
+    if cfg.tts_provider == "edge":
+        from .edge_tts_service import EdgeTTSService
+
+        voice = cfg.tts_voice if "-" in cfg.tts_voice else "vi-VN-HoaiMyNeural"
+        return EdgeTTSService(voice=voice, speed=cfg.tts_speed)
     raise ValueError(f"TTS provider không hỗ trợ: {cfg.tts_provider}")
 
 

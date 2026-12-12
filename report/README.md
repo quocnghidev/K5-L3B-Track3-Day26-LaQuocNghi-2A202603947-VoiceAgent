@@ -2,9 +2,9 @@
 
 ## Người nộp
 
-- Họ tên và MSSV (hoặc tên nhóm):
-- Lớp (L3A / L3B):
-- Domain đã chọn:
+- Họ tên và MSSV (hoặc tên nhóm): La Quốc Nghị - 2A202603947
+- Lớp (L3A / L3B): L3B
+- Domain đã chọn: Cửa hàng Công nghệ / Laptop Sao Việt
 
 ## Video demo
 
@@ -17,6 +17,5 @@ Link video: <dán link Google Drive vào đây>
 
 | Công cụ | Dùng cho phần nào |
 | --- | --- |
-| | |
-
-Không dùng AI thì ghi "Không sử dụng".
+| Antigravity (AI Coding Assistant) | Hỗ trợ thiết kế bộ FAQ 18 mục, bộ eval 20 câu, cài đặt Bài nâng cao C (`LatencyObserver` + CLI `latency` + unit test), tích hợp Groq STT & Edge TTS, và chạy harness phát âm thanh 16kHz PCM để đo đạc tự động. |
+| Claude Code (Claude Opus 5.5) | Chẩn đoán độ trễ và lỗi khi chạy (Qwen gọi sai tên tool, giới hạn token của Groq, Edge TTS timeout), thêm provider LLM `google` (Gemini) cùng test, thêm circuit breaker cho Edge TTS, sửa câu chào bị lặp trong context, cập nhật `ARCHITECTURE.md` cho khớp với code. |

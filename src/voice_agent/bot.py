@@ -31,6 +31,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from .config import AgentConfig, load_config
 from .knowledge import KnowledgeBase
+from .latency import LatencyObserver
 from .prompts import build_system_prompt
 from .services import build_llm, build_stt, build_tts, build_vad
 from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
@@ -74,6 +75,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         pipeline,
         # enable_metrics: log TTFB/processing time của STT, LLM, TTS -> dùng cho bảng latency.
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        observers=[LatencyObserver(transcript)],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
@@ -89,7 +91,8 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     @worker.rtvi.event_handler("on_client_ready")
     async def on_client_ready(rtvi):
         if cfg.greeting:
-            context.add_message({"role": "assistant", "content": cfg.greeting})
+            # TTSSpeakFrame tự được assistant aggregator thêm vào context; không add thủ công
+            # để tránh câu chào bị lặp hai lần trong lịch sử gửi LLM.
             transcript.write("assistant", cfg.greeting, greeting=True)
             await worker.queue_frames([TTSSpeakFrame(cfg.greeting)])
         else:

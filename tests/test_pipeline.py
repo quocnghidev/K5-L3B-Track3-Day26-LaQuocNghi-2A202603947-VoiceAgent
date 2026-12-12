@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from voice_agent.config import load_config
+from voice_agent.config import ConfigError, load_config
 from voice_agent.prompts import build_system_prompt
 from voice_agent.services import build_llm, build_stt, build_tts, build_vad
 from voice_agent.tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
@@ -40,6 +40,34 @@ def test_bot_module_imports():
             "AnthropicLLMService",
             "CartesiaTTSService",
         ),
+        (
+            {
+                "LLM_PROVIDER": "openai",
+                "LLM_BASE_URL": "https://api.groq.com/openai/v1",
+                "LLM_MODEL": "qwen/qwen3.8-27b",
+                "STT_PROVIDER": "groq",
+                "GROQ_API_KEY": "gsk-test",
+                "TTS_PROVIDER": "edge",
+                "TTS_VOICE": "vi-VN-HoaiMyNeural",
+            },
+            "GroqSTTService",
+            "OpenAILLMService",
+            "EdgeTTSService",
+        ),
+        (
+            {
+                "LLM_PROVIDER": "google",
+                "GOOGLE_API_KEY": "AIza-test",
+                "LLM_MODEL": "",
+                "STT_PROVIDER": "groq",
+                "GROQ_API_KEY": "gsk-test",
+                "TTS_PROVIDER": "edge",
+                "TTS_VOICE": "vi-VN-HoaiMyNeural",
+            },
+            "GroqSTTService",
+            "GoogleLLMService",
+            "EdgeTTSService",
+        ),
     ],
 )
 def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):
@@ -52,9 +80,13 @@ def test_service_factory(base_env, overrides, stt_cls, llm_cls, tts_cls):
 
 
 def test_openai_compatible_base_url(base_env):
+    default_llm = build_llm(load_config(base_env), "x")
+    assert default_llm.supports_developer_role is True
+
     cfg = load_config({**base_env, "LLM_BASE_URL": "http://localhost:11434/v1"})
     llm = build_llm(cfg, "x")
     assert "localhost:11434" in str(llm._client.base_url)
+    assert llm.supports_developer_role is False
 
 
 def test_tool_registers_on_llm(base_env):
@@ -91,3 +123,45 @@ def test_system_prompt_enforces_voice_and_grounding(base_env):
     assert "Mai" in prompt
     assert SEARCH_KNOWLEDGE in prompt
     assert "markdown" in prompt
+
+
+def test_speed_to_edge_rate():
+    from voice_agent.edge_tts_service import speed_to_edge_rate
+
+    assert speed_to_edge_rate(1.0) == "+0%"
+    assert speed_to_edge_rate(1.2) == "+20%"
+    assert speed_to_edge_rate(0.85) == "-15%"
+
+
+def test_split_tts_chunks():
+    from voice_agent.edge_tts_service import split_tts_chunks
+
+    text = (
+        "Cửa hàng bảo hành laptop từ 12 đến 24 tháng. "
+        "Phụ kiện bảo hành 12 tháng nếu có lỗi từ nhà sản xuất."
+    )
+    chunks = split_tts_chunks(text, max_len=60)
+    assert len(chunks) >= 2
+    assert all(len(c) <= 60 for c in chunks)
+
+
+def test_google_llm_requires_key_and_defaults_model(base_env):
+    cfg = load_config({**base_env, "LLM_PROVIDER": "google", "LLM_MODEL": ""})
+    with pytest.raises(ConfigError, match="GOOGLE_API_KEY"):
+        cfg.validate()
+    assert cfg.model_for("llm") == "gemini-3.6-flash"
+
+
+def test_edge_circuit_breaker_skips_edge_during_cooldown():
+    from voice_agent.edge_tts_service import EdgeCircuitBreaker
+
+    now = [100.0]
+    breaker = EdgeCircuitBreaker(cooldown_s=60, clock=lambda: now[0])
+    assert breaker.allow()
+    breaker.record_failure()
+    assert not breaker.allow()
+    now[0] += 61
+    assert breaker.allow()
+    breaker.record_failure()
+    breaker.record_success()
+    assert breaker.allow()
