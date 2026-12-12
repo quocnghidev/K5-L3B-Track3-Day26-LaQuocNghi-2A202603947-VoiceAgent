@@ -18,4 +18,4 @@ Link video: https://drive.google.com/file/d/1vCexjBkRROa1_ZU3Az21CAjUxLJja0rM/vi
 | Công cụ | Dùng cho phần nào |
 | --- | --- |
 | Antigravity (AI Coding Assistant) | Hỗ trợ thiết kế bộ FAQ 18 mục, bộ eval 20 câu, cài đặt Bài nâng cao C (`LatencyObserver` + CLI `latency` + unit test), tích hợp Groq STT & Edge TTS, và chạy harness phát âm thanh 16kHz PCM để đo đạc tự động. |
-| Claude Code (Claude Opus 5.5) | Chẩn đoán độ trễ và lỗi khi chạy (Qwen gọi sai tên tool, giới hạn token của Groq, Edge TTS timeout), thêm provider LLM `google` (Gemini) cùng test, thêm circuit breaker cho Edge TTS, sửa câu chào bị lặp trong context, cập nhật `ARCHITECTURE.md` cho khớp với code. |
+| Claude Code (Claude Opus 5.5) | Chẩn đoán độ trễ và lỗi khi chạy (Qwen gọi sai tên tool, giới hạn token của Groq, Edge TTS timeout), thêm provider LLM `google` (Gemini) cùng test, thêm circuit breaker cho Edge TTS, sửa câu chào bị lặp trong context, viết `scripts/voice_harness.py` và chạy đo lại tuning, eval 20 câu, các test failure policy (số liệu lấy từ transcript thật), cập nhật `ARCHITECTURE.md` và `docs/EVALUATION.md`. Video demo do tôi tự quay bằng giọng thật. |
